@@ -88,6 +88,24 @@ must complete one API data request before receiving traffic. If the live
 schema cannot be fetched, the MCP serves its bundled copy. Local installs use
 the public API by default and can override it with `GWASCATALOG_API_BASE_URL`.
 
+### Deploy from GitLab
+
+The deploy jobs use the Kubernetes contexts supplied by the GitLab agent
+through `KUBECONFIG`. Development runs one MCP replica and each production
+release runs two.
+
+| Manual job | Eligible pipeline | Agent context | Namespace |
+| --- | --- | --- | --- |
+| `deploy_dev` | Push to `dev` | `gwas/infra:gwas-dev` | `gwas-dev` |
+| `deploy_prod_hh` | Protected stable release tag | `gwas/infra:hh-prod` | `gwas-prod` |
+| `deploy_prod_hx` | Protected stable release tag | `gwas/infra:hx-prod` | `gwas-prod` |
+
+Before deploying, authorise the GitLab project to use each agent. Each target
+namespace must exist and contain the `gitlab-registry` image pull secret for
+`dockerhub.ebi.ac.uk`. Configure the production deployment permissions for
+`production/hh` and `production/hx`.
+[GitLab agent CI access](https://docs.gitlab.com/user/clusters/agent/ci_cd_workflow/).
+
 ## License
 
 Apache-2.0
