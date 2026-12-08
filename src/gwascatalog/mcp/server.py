@@ -384,7 +384,7 @@ async def gwascatalog_variant_consequences() -> dict:
 )
 async def gwascatalog_openapi_schema() -> str:
     record_resource_access("openapi_schema")
-    return await fetch_schema()
+    return await fetch_schema(settings.api_base_url)
 
 
 # ---- Traits tool ----

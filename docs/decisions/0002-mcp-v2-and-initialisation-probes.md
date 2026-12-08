@@ -55,9 +55,14 @@ allowance, ending as soon as it succeeds. Older clusters use 60-second initial
 delays for readiness and liveness instead. These are approximate detection
 windows; termination and process startup add to recovery time.
 
-The probes do not query the REST API. They assess whether the MCP server can
-initialise a connection, since restarting it cannot repair an upstream outage.
-Keep external monitoring for the public ingress path.
+Before a container first becomes ready, its readiness probe also requests one
+study from the configured REST API through the same proxy configuration as
+tool queries. Kubernetes retries readiness until the request succeeds. A
+marker in the container's writable layer records success for subsequent
+readiness probes. Startup and liveness check only MCP initialisation. After
+initial readiness, tool calls report upstream errors without withdrawing the
+container from service or restarting it. Keep external monitoring for the
+public ingress path.
 
 ## Consequences
 
@@ -72,8 +77,8 @@ Keep external monitoring for the public ingress path.
 ### Negative
 
 - Each probe starts a Python process and performs a fresh protocol handshake.
-- Local success does not establish public ingress connectivity, REST API
-  availability or compatibility with every client.
+- Initial readiness establishes REST API reachability at that point in time.
+  It does not establish public ingress connectivity or client compatibility.
 - Restarting is a recovery mechanism, not a root-cause fix. The reported incident
   has not been reproduced with the original client.
 - Older clusters wait the full startup delay even when the server starts quickly.

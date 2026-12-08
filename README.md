@@ -81,6 +81,13 @@ The development endpoint is `https://wwwdev.ebi.ac.uk/gwas/mcp`. Both developmen
 Helm paths are `/gwas/mcp`; an older deployed path containing `/api` requires a
 Helm release update using the current values.
 
+The Helm deployments use the GWAS Catalog REST API on `wwwdev.ebi.ac.uk` in
+development and `wwwint.ebi.ac.uk` in production. Tool queries and the live
+OpenAPI schema use the same API base URL and the EBI proxy. A new container
+must complete one API data request before receiving traffic. If the live
+schema cannot be fetched, the MCP serves its bundled copy. Local installs use
+the public API by default and can override it with `GWASCATALOG_API_BASE_URL`.
+
 ## License
 
 Apache-2.0

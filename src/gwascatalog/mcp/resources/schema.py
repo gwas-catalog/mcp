@@ -11,8 +11,6 @@ from gwascatalog.mcp.constants import HTTP_PROXY, HTTP_TIMEOUT, USER_AGENT
 
 logger = logging.getLogger(__name__)
 
-_SCHEMA_URL = "https://www.ebi.ac.uk/gwas/rest/api/v2/rest-api-doc.yaml"
-
 
 def _read_bundled_schema() -> str:
     return (
@@ -22,8 +20,9 @@ def _read_bundled_schema() -> str:
     )
 
 
-async def fetch_schema() -> str:
+async def fetch_schema(api_base_url: str) -> str:
     """Return the GWAS Catalog REST API v2 OpenAPI schema as YAML."""
+    schema_url = f"{api_base_url.rstrip('/')}/v2/rest-api-doc.yaml"
     if HTTP_PROXY is None:
         logger.info("No proxy is set")
     else:
@@ -34,12 +33,12 @@ async def fetch_schema() -> str:
             proxy=HTTP_PROXY, headers={"User-Agent": USER_AGENT}
         ) as client:
             response = await client.get(
-                _SCHEMA_URL, timeout=HTTP_TIMEOUT, follow_redirects=True
+                schema_url, timeout=HTTP_TIMEOUT, follow_redirects=True
             )
             response.raise_for_status()
             return response.text
     except Exception:
         logger.exception(
-            f"Failed to fetch schema from {_SCHEMA_URL}; using bundled data"
+            f"Failed to fetch schema from {schema_url}; using bundled data"
         )
         return _read_bundled_schema()

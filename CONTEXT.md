@@ -16,6 +16,10 @@ The HTTP query parameter and path language required by the GWAS Catalog REST API
 It may include API-specific names that differ from the MCP contract.
 _Avoid_: MCP contract
 
+**REST API environment**:
+The GWAS Catalog REST API deployment that supplies both tool data and the live
+OpenAPI schema for an MCP instance.
+
 **API workaround**:
 A local adaptation that preserves the MCP contract while avoiding incorrect
 behaviour in the current GWAS Catalog REST API, such as an upstream 500 error.

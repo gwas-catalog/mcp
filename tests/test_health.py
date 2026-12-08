@@ -11,6 +11,7 @@ from dataclasses import replace
 from unittest.mock import AsyncMock
 
 import anyio
+import httpx
 import httpx2
 import pytest
 import uvicorn
@@ -153,10 +154,65 @@ def test_probe_exit_status(monkeypatch, capsys):
     check = AsyncMock(side_effect=RuntimeError("initialization failed"))
     monkeypatch.setattr(health, "check", check)
     with pytest.raises(SystemExit, match="1"):
-        health.main()
+        health.main([])
     assert "initialization failed" in capsys.readouterr().err
     check.side_effect = None
-    health.main()
+    health.main([])
+
+
+async def test_initial_readiness_retries_upstream_until_success(monkeypatch, tmp_path):
+    check = AsyncMock()
+    monkeypatch.setattr(health, "check", check)
+    statuses = iter([429, 503, 200])
+    requests = []
+    proxies = []
+    real_client = httpx.AsyncClient
+
+    def handler(request):
+        requests.append(request.url)
+        return httpx.Response(
+            next(statuses), json={"_embedded": {"studies": []}, "page": {}}
+        )
+
+    def transport_client(**kwargs):
+        proxies.append(kwargs.pop("proxy"))
+        return real_client(transport=httpx.MockTransport(handler), **kwargs)
+
+    proxy = "http://proxy.test:3128"
+    monkeypatch.setattr("gwascatalog.mcp.client.HTTP_PROXY", proxy)
+    monkeypatch.setattr(httpx, "AsyncClient", transport_client)
+    marker = tmp_path / "api-ready"
+    url = "http://127.0.0.1:8000/mcp"
+    base_url = "https://wwwint.ebi.ac.uk/gwas/rest/api"
+    settings = replace(health.Settings(), api_base_url=base_url)
+
+    for status in (429, 503):
+        with pytest.raises(RuntimeError, match=str(status)):
+            await health.check_readiness(url, settings, marker)
+        assert not marker.exists()
+
+    await health.check_readiness(url, settings, marker)
+    assert marker.exists()
+    await health.check_readiness(url, settings, marker)
+
+    assert check.await_count == 4
+    assert proxies == [proxy] * 3
+    assert all(request.host == "wwwint.ebi.ac.uk" for request in requests)
+    assert all(request.path == "/gwas/rest/api/v2/studies" for request in requests)
+    assert all(request.params["size"] == "1" for request in requests)
+
+
+def test_readiness_command(monkeypatch, tmp_path):
+    readiness = AsyncMock()
+    monkeypatch.setattr(health, "check_readiness", readiness)
+    monkeypatch.setattr(health, "gettempdir", lambda: str(tmp_path))
+    health.main(["--readiness"])
+    settings = health.Settings()
+    readiness.assert_awaited_once_with(
+        f"http://127.0.0.1:{settings.port}{settings.streamable_http_path}",
+        settings,
+        tmp_path / "gwas-mcp-api-ready",
+    )
 
 
 async def test_stdio_initialization():

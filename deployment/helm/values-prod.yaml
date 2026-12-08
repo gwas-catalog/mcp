@@ -19,7 +19,7 @@ ingress:
   mcpPath: "/gwas/mcp"
 
 env:
-  apiBaseUrl: "http://gwas-rest-api.gwas.svc.cluster.local:8080/gwas/rest/api"
+  apiBaseUrl: "https://wwwint.ebi.ac.uk/gwas/rest/api"
   httpProxy: "http://hh-wwwcache.ebi.ac.uk:3128"
 
 resources:
