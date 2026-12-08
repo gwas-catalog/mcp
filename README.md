@@ -92,9 +92,10 @@ the public API by default and can override it with `GWASCATALOG_API_BASE_URL`.
 
 The deploy jobs use the Kubernetes contexts supplied by the GitLab agent
 through `KUBECONFIG`. Development runs one MCP replica and each production
-release runs two.
+release runs two. Deployments start automatically after the preceding
+pipeline stages succeed.
 
-| Manual job | Eligible pipeline | Agent context | Namespace |
+| Deploy job | Eligible pipeline | Agent context | Namespace |
 | --- | --- | --- | --- |
 | `deploy_dev` | Push to `dev` | `gwas/infra:gwas-dev` | `gwas-dev` |
 | `deploy_prod_hh` | Protected stable release tag | `gwas/infra:hh-prod` | `gwas-prod` |
