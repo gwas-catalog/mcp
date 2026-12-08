@@ -16,8 +16,13 @@ COPY README.md ./
 COPY src/ ./src/
 RUN uv sync --frozen --no-dev --no-editable
 
+RUN groupadd --gid 10002 gwas-mcp \
+    && useradd --uid 10001 --gid gwas-mcp --no-create-home \
+        --home-dir /nonexistent --shell /usr/sbin/nologin --no-log-init gwas-mcp
+
 EXPOSE 8000
 EXPOSE 9464
 
+USER 10001:10002
 ENTRYPOINT ["/app/.venv/bin/gwas-mcp"]
 CMD ["--transport", "http"]
