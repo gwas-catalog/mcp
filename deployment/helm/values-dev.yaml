@@ -14,7 +14,7 @@ service:
   metricsPort: 9464
 
 env:
-  apiBaseUrl: "https://www.ebi.ac.uk/gwas/rest/api"
+  apiBaseUrl: "https://wwwdev.ebi.ac.uk/gwas/rest/api"
   mcpPath: "/gwas/mcp"
   httpProxy: "http://hh-wwwcache.ebi.ac.uk:3128"
 

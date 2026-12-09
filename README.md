@@ -81,12 +81,12 @@ Service for vTM routing.
 The dev MCP endpoint at `https://wwwtest.ebi.ac.uk/gwas/mcp` is reachable from
 the EBI network. Requests from the public internet return `404`.
 
-The dev Helm deployment and local installs use the public GWAS Catalog REST API
-by default. Helm sets the API base URL for each environment with `env.apiBaseUrl`.
-Local installs can override it with `GWASCATALOG_API_BASE_URL`. Tool queries and
-the live OpenAPI schema use the same API base URL. Helm deployments reach it
-through the configured proxy. If the live schema is unavailable, the MCP server
-serves its bundled copy.
+The dev Helm deployment uses the GWAS Catalog REST API on `wwwdev.ebi.ac.uk`.
+Helm sets the REST API base URL for each environment with `env.apiBaseUrl`.
+Local installs use the public REST API by default and can override it with
+`GWASCATALOG_API_BASE_URL`. Tool queries and the live OpenAPI schema use the
+same API base URL. Helm deployments reach it through the configured proxy.
+If the live schema is unavailable, the MCP server serves its bundled copy.
 
 Kubernetes startup, readiness and liveness probes use `GET /healthz`. The
 endpoint initialises a local MCP connection and lists its tools. It returns
