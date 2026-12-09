@@ -77,9 +77,9 @@ Most people should use the server hosted above.
 
 The best way to test and develop the server locally is to run [MCP Inspector](https://github.com/modelcontextprotocol/inspector) in STDIO mode.
 
-The development endpoint is `https://wwwdev.ebi.ac.uk/gwas/mcp`. Both development
-Helm paths are `/gwas/mcp`; an older deployed path containing `/api` requires a
-Helm release update using the current values.
+The development endpoint is `https://wwwdev.ebi.ac.uk/gwas/mcp`. The chart
+configures the MCP path as `/gwas/mcp` and exposes the `gwas-mcp` NodePort
+Service. vTM discovers the Service and routes public requests to it.
 
 The Helm deployments use the GWAS Catalog REST API on `wwwdev.ebi.ac.uk` in
 development and `wwwint.ebi.ac.uk` in production. Tool queries and the live
