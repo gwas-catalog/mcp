@@ -18,7 +18,10 @@ from gwascatalog.mcp.telemetry import (
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
+    from starlette.requests import Request
+
 import httpx
+from starlette.responses import Response
 
 from gwascatalog.mcp.client import GwasCatalogClient
 from gwascatalog.mcp.config import Settings
@@ -27,6 +30,7 @@ from gwascatalog.mcp.constants import (
     GWASCATALOG_MCP_INSTRUCTIONS,
     TRAIT_SEARCH_GUIDANCE,
 )
+from gwascatalog.mcp.health import check
 from gwascatalog.mcp.models import (
     URI,
     AccessionId,
@@ -128,6 +132,17 @@ mcp = MCPServer(
 
 def _get_client(ctx: Context) -> GwasCatalogClient:
     return ctx.request_context.lifespan_context["client"]
+
+
+@mcp.custom_route("/healthz", methods=["GET"])
+async def healthz(_: Request) -> Response:
+    url = f"http://127.0.0.1:{settings.port}{settings.streamable_http_path}"
+    try:
+        await check(url)
+    except Exception:
+        logger.exception("MCP health check failed")
+        return Response(status_code=503)
+    return Response(status_code=200)
 
 
 def _is_browser_navigation(scope: dict[str, Any], path: str) -> bool:

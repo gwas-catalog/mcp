@@ -31,16 +31,16 @@ Reuse the REST client's connection pool through the shared application lifespan
 without retaining MCP session state. Release this as application patch 1.0.2;
 the SDK's major version does not determine our application's release version.
 
-Use one Python health command for Kubernetes startup, readiness and liveness
-probes. Each invocation opens a fresh Streamable HTTP connection to the local
-container's configured MCP port and path, explicitly calls
-`ClientSession.initialize()`, and closes the connection. Environment proxies
-are disabled. SDK v2 discovery is not a substitute for the initialisation
-operation that failed in the incident.
+Use `GET /healthz` for vTM and for Kubernetes startup, readiness and liveness
+probes. The handler opens a fresh Streamable HTTP connection to the local
+container's configured MCP port and path, calls `ClientSession.initialize()`
+and `ClientSession.list_tools()`, then closes the connection. Environment
+proxies are disabled.
 
-The command fails on timeout, protocol error or an invalid initialisation
-response. It has a five-second deadline covering the handshake and cleanup;
-Kubernetes enforces a ten-second process timeout.
+The handler returns `200` after successful initialisation and discovery of at
+least one tool. It returns `503` on timeout, a protocol error or an empty tool
+list. The five-second deadline covers both calls and transport cleanup.
+Kubernetes enforces a ten-second request timeout.
 
 | Probe | Period | Consecutive failures | Consecutive successes |
 | --- | --- | --- | --- |
@@ -55,14 +55,10 @@ allowance, ending as soon as it succeeds. Older clusters use 60-second initial
 delays for readiness and liveness instead. These are approximate detection
 windows; termination and process startup add to recovery time.
 
-Before a container first becomes ready, its readiness probe also requests one
-study from the configured REST API through the same proxy configuration as
-tool queries. Kubernetes retries readiness until the request succeeds. A
-marker in the container's writable layer records success for subsequent
-readiness probes. Startup and liveness check only MCP initialisation. After
-initial readiness, tool calls report upstream errors without withdrawing the
-container from service or restarting it. Keep external monitoring for the
-public ingress path.
+A ready pod can initialise and list tools independently of REST API
+availability. Tool calls report upstream errors while the pod stays in
+service. Continuously check a study lookup through the public MCP endpoint
+and alert if it fails.
 
 ## Consequences
 
@@ -72,13 +68,12 @@ public ingress path.
 - Detects local initialisation failures that TCP or tools/list checks can miss.
 - Automatically withdraws unhealthy pods from traffic and restarts containers
   after repeated failures, while allowing recovery without a restart.
-- Reuses the installed SDK and one probe command without another HTTP endpoint.
+- Reuses the installed SDK and the same HTTP probe for vTM and Kubernetes.
 
 ### Negative
 
-- Each probe starts a Python process and performs a fresh protocol handshake.
-- Initial readiness establishes REST API reachability at that point in time.
-  It does not establish public ingress connectivity or client compatibility.
+- Each probe opens a fresh MCP connection and lists its tools.
+- REST API and public route failures are covered by the separate study check.
 - Restarting is a recovery mechanism, not a root-cause fix. The reported incident
   has not been reproduced with the original client.
 - Older clusters wait the full startup delay even when the server starts quickly.

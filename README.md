@@ -83,10 +83,14 @@ Service. vTM discovers the Service and routes public requests to it.
 
 The Helm deployments use the GWAS Catalog REST API on `wwwdev.ebi.ac.uk` in
 development and `wwwint.ebi.ac.uk` in production. Tool queries and the live
-OpenAPI schema use the same API base URL and the EBI proxy. A new container
-must complete one API data request before receiving traffic. If the live
-schema cannot be fetched, the MCP serves its bundled copy. Local installs use
-the public API by default and can override it with `GWASCATALOG_API_BASE_URL`.
+OpenAPI schema use the same API base URL and the EBI proxy. If the live schema
+cannot be fetched, the MCP serves its bundled copy. Local installs use the
+public API by default and can override it with `GWASCATALOG_API_BASE_URL`.
+
+Kubernetes startup, readiness and liveness probes use `GET /healthz`. The
+endpoint initialises a local MCP connection and lists its tools. It returns
+`200` on success and `503` on failure. Monitor study lookups separately through
+the public MCP endpoint to detect REST API failures.
 
 ### Deploy from GitLab
 

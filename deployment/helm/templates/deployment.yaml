@@ -58,8 +58,9 @@ spec:
             - name: metrics
               containerPort: {{ .Values.service.metricsPort }}
           readinessProbe:
-            exec:
-              command: ["/app/.venv/bin/python", "-m", "gwascatalog.mcp.health", "--readiness"]
+            httpGet:
+              path: /healthz
+              port: http
             periodSeconds: 30
             timeoutSeconds: 10
             failureThreshold: 1
@@ -68,8 +69,9 @@ spec:
             initialDelaySeconds: 60
             {{- end }}
           livenessProbe:
-            exec:
-              command: ["/app/.venv/bin/python", "-m", "gwascatalog.mcp.health"]
+            httpGet:
+              path: /healthz
+              port: http
             periodSeconds: 30
             timeoutSeconds: 10
             failureThreshold: 3
@@ -78,8 +80,9 @@ spec:
             {{- end }}
           {{- if semverCompare ">=1.20-0" .Capabilities.KubeVersion.Version }}
           startupProbe:
-            exec:
-              command: ["/app/.venv/bin/python", "-m", "gwascatalog.mcp.health"]
+            httpGet:
+              path: /healthz
+              port: http
             periodSeconds: 10
             timeoutSeconds: 10
             failureThreshold: 6
