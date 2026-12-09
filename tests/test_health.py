@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
+import os
+import re
 import socket
 import sys
 from contextlib import asynccontextmanager
@@ -19,6 +22,87 @@ from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamable_http_client
 
 from gwascatalog.mcp import health, server
+
+
+async def test_http_cli_logs_health_probes_quietly(tmp_path):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+
+    output = tmp_path / "server.log"
+    with output.open("w") as log:
+        process = await asyncio.create_subprocess_exec(
+            sys.executable,
+            "-m",
+            "gwascatalog.mcp.server",
+            "--transport",
+            "http",
+            env={
+                **os.environ,
+                "GWASCATALOG_HOST": "127.0.0.1",
+                "GWASCATALOG_PORT": str(port),
+                "GWASCATALOG_METRICS_PORT": "0",
+                "GWASCATALOG_STREAMABLE_HTTP_PATH": "/gwas/mcp",
+            },
+            stdout=log,
+            stderr=asyncio.subprocess.STDOUT,
+        )
+        try:
+            with anyio.fail_after(10):
+                while "Uvicorn running on" not in output.read_text():
+                    assert process.returncode is None, output.read_text()
+                    await asyncio.sleep(0.02)
+            async with httpx2.AsyncClient(
+                base_url=f"http://127.0.0.1:{port}", trust_env=False, timeout=6
+            ) as client:
+                assert (await client.get("/healthz")).status_code == 200
+                response = await client.get(
+                    "/gwas/mcp", headers={"Accept": "text/html"}
+                )
+                assert response.status_code == 200
+                assert (await client.get("/missing")).status_code == 404
+        finally:
+            if process.returncode is None:
+                process.terminate()
+                try:
+                    await asyncio.wait_for(process.wait(), 5)
+                except TimeoutError:
+                    process.kill()
+                    await process.wait()
+
+    logs = output.read_text()
+    assert '"GET /gwas/mcp HTTP/1.1" 200' in logs
+    assert '"GET /missing HTTP/1.1" 404' in logs
+    assert '"GET /healthz ' not in logs
+    assert "gwas-mcp-health-check" not in logs
+    assert "HTTP Request:" not in logs
+    assert "Terminating session: None" not in logs
+    for line in logs.splitlines():
+        assert re.match(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{4} ", line)
+
+
+@pytest.mark.parametrize(
+    ("client", "method", "path", "status", "logged"),
+    [
+        ("10.0.0.1:40000", "GET", "/healthz", 200, False),
+        ("10.0.0.1:40000", "GET", "/healthz", 503, True),
+        ("127.0.0.1:40000", "POST", "/gwas/mcp?gwas-mcp-health-check=1", 202, False),
+        ("127.0.0.1:40000", "POST", "/gwas/mcp?gwas-mcp-health-check=1", 500, True),
+        ("10.0.0.1:40000", "POST", "/gwas/mcp?gwas-mcp-health-check=1", 200, True),
+        ("127.0.0.1:40000", "POST", "/gwas/mcp", 200, True),
+    ],
+)
+def test_health_access_log_filter(client, method, path, status, logged):
+    record = logging.LogRecord(
+        "uvicorn.access",
+        logging.INFO,
+        __file__,
+        0,
+        '%s - "%s %s HTTP/%s" %d',
+        (client, method, path, "1.1", status),
+        None,
+    )
+    assert health.HealthAccessLogFilter("/gwas/mcp").filter(record) is logged
 
 
 @asynccontextmanager
