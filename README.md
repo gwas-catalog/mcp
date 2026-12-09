@@ -15,8 +15,7 @@ The server is also listed in the [BioContext registry](https://biocontext.ai/reg
 
 ## Connect
 
-The server uses MCP's Streamable HTTP transport. Connect to the hosted endpoint
-with an MCP 2.x-compatible client.
+Use an MCP client that supports Streamable HTTP to connect to the hosted server.
 
 ### Codex
 
@@ -28,8 +27,7 @@ Use `codex mcp list` to check the configured servers.
 
 ### Claude Code
 
-For MCP 2.x, use Claude Code's `http` transport for the hosted Streamable HTTP
-endpoint:
+Use Claude Code's `http` transport for the hosted Streamable HTTP endpoint:
 
 ```bash
 claude mcp add --transport http gwas-mcp https://www.ebi.ac.uk/gwas/mcp
@@ -77,15 +75,18 @@ Most people should use the server hosted above.
 
 The best way to test and develop the server locally is to run [MCP Inspector](https://github.com/modelcontextprotocol/inspector) in STDIO mode.
 
-The development endpoint is `https://wwwdev.ebi.ac.uk/gwas/mcp`. The chart
-configures the MCP path as `/gwas/mcp` and exposes the `gwas-mcp` NodePort
-Service. vTM discovers the Service and routes public requests to it.
+The Helm chart serves MCP at `/gwas/mcp` and exposes the `gwas-mcp` NodePort
+Service for vTM routing.
 
-The Helm deployments use the GWAS Catalog REST API on `wwwdev.ebi.ac.uk` in
-development and `wwwint.ebi.ac.uk` in production. Tool queries and the live
-OpenAPI schema use the same API base URL and the EBI proxy. If the live schema
-cannot be fetched, the MCP serves its bundled copy. Local installs use the
-public API by default and can override it with `GWASCATALOG_API_BASE_URL`.
+The dev MCP endpoint at `https://wwwtest.ebi.ac.uk/gwas/mcp` is reachable from
+the EBI network. Requests from the public internet return `404`.
+
+The dev Helm deployment and local installs use the public GWAS Catalog REST API
+by default. Helm sets the API base URL for each environment with `env.apiBaseUrl`.
+Local installs can override it with `GWASCATALOG_API_BASE_URL`. Tool queries and
+the live OpenAPI schema use the same API base URL. Helm deployments reach it
+through the configured proxy. If the live schema is unavailable, the MCP server
+serves its bundled copy.
 
 Kubernetes startup, readiness and liveness probes use `GET /healthz`. The
 endpoint initialises a local MCP connection and lists its tools. It returns
@@ -115,7 +116,8 @@ Create an MCP project deploy token named `gitlab-deploy-token` with
 Each deploy checks access to the exact image, then creates or updates the
 `gwas-mcp-registry` Secret in its target namespace before running Helm.
 For manual Helm deployments, set `image.pullSecret` to the Secret in the
-target namespace.
+target namespace. For dev, also pass `--set-string image.tag=dev-<commit-sha>`
+with the full SHA of a commit whose image has been published.
 [GitLab deploy tokens](https://docs.gitlab.com/user/project/deploy_tokens/#gitlab-deploy-token).
 
 ## License

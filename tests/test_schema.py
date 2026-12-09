@@ -15,7 +15,7 @@ from gwascatalog.mcp.resources import schema
 async def test_fetch_schema_uses_configured_api_and_preserves_fallback(
     monkeypatch, status
 ):
-    base_url = "https://wwwdev.ebi.ac.uk/gwas/rest/api"
+    base_url = "https://catalog.test/gwas/rest/api"
     schema_text = "openapi: 3.1.0"
     proxy = "http://proxy.test:3128"
     requests = []

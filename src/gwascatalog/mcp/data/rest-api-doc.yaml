@@ -4,8 +4,8 @@ info:
   description:  <p><img width="10%" alt="gwas_icon" src="../../v2/GWAS_Catalog_circle_178x178.png"></p>
                 <p>Welcome to the <a rel="noopener noreferrer" target="_blank" href="https://www.ebi.ac.uk/gwas">GWAS Catalog</a> Restful API.</p>
                 <p>The GWAS RESTful API provides programmatic access to the GWAS Catalog, enables integration of the GWAS Catalog data into custom applications and services, allowing external bioinformatics developers to leverage the curated GWAS datasets, and create more extended solutions for the scientific community.</p>
-                <p>GWAS RESTful API V2 has been released with various enhancements & improvements over GWAS RESTful API V1. V1 is deprecated and will be retired no later than May 2026.<p>
-                <p>Note that this API allows access to the literature-curated top associations & metadata (the same data that is available via the <a rel="noopener noreferrer" target="_blank" href="https://www.ebi.ac.uk/gwas">GWAS Catalog Website</a>. A second API enabling access to full genome-side summary statistics is under development.</p>
+                <p>Version 2 is the supported version of the GWAS Catalog REST API. Version 1 was retired in August 2026.</p>
+                <p>This API provides literature-curated associations and metadata. Where available, full summary statistics can be downloaded from the <a rel="noopener noreferrer" target="_blank" href="https://www.ebi.ac.uk/gwas/downloads/summary-statistics">GWAS Catalog summary statistics tables</a>.</p>
   version: "2.0"
 servers:
 - url: https://www.ebi.ac.uk/gwas/rest/api

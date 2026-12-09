@@ -3,7 +3,7 @@ replicaCount: 1
 
 image:
   repository: dockerhub.ebi.ac.uk/gwas/gwas-mcp
-  tag: "1.0.4"
+  tag: ""
   pullPolicy: Always
 
 service:
@@ -14,7 +14,7 @@ service:
   metricsPort: 9464
 
 env:
-  apiBaseUrl: "https://wwwdev.ebi.ac.uk/gwas/rest/api"
+  apiBaseUrl: "https://www.ebi.ac.uk/gwas/rest/api"
   mcpPath: "/gwas/mcp"
   httpProxy: "http://hh-wwwcache.ebi.ac.uk:3128"
 
