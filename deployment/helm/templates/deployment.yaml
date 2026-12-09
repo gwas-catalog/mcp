@@ -24,7 +24,7 @@ spec:
         prometheus.io/path: "/metrics"
     spec:
       imagePullSecrets:
-        - name: gitlab-registry
+        - name: {{ .Values.image.pullSecret | default "gitlab-registry" | quote }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001

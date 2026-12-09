@@ -78,15 +78,44 @@ publish_release:
     name: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/dtzar/helm-kubectl:3.19.1
     entrypoint: [""]
   stage: deploy
+  variables:
+    IMAGE_REGISTRY: dockerhub.ebi.ac.uk
+    IMAGE_REPOSITORY: gwas/gwas-mcp
+    IMAGE_PULL_SECRET: gwas-mcp-registry
   script:
     - test -n "${IMAGE_TAG:-}"
     - test -s "$KUBECONFIG"
+    - |
+      : "${CI_DEPLOY_USER:?Create a project deploy token named gitlab-deploy-token}"
+      : "${CI_DEPLOY_PASSWORD:?Create a project deploy token named gitlab-deploy-token}"
     - kubectl config use-context "$KUBE_CONTEXT"
+    - |
+      set +x
+      set -o pipefail
+      registry_token=$(curl --fail --silent --show-error --max-time 20 \
+        --user "$CI_DEPLOY_USER:$CI_DEPLOY_PASSWORD" --get \
+        --data-urlencode "service=container_registry" \
+        --data-urlencode "scope=repository:$IMAGE_REPOSITORY:pull" \
+        "$CI_SERVER_URL/jwt/auth" | jq -er '.token | select(type == "string" and length > 0)')
+      manifest_status=$(curl --fail --silent --show-error --max-time 20 \
+        --head --output /dev/null --write-out '%{http_code}' \
+        --header "Authorization: Bearer $registry_token" \
+        --header "Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json" \
+        "https://$IMAGE_REGISTRY/v2/$IMAGE_REPOSITORY/manifests/${IMAGE_TAG#v}")
+      test "$manifest_status" = 200
+      kubectl -n "$KUBE_NAMESPACE" create secret docker-registry "$IMAGE_PULL_SECRET" \
+        --docker-server="$IMAGE_REGISTRY" \
+        --docker-username="$CI_DEPLOY_USER" \
+        --docker-password="$CI_DEPLOY_PASSWORD" \
+        --dry-run=client -o yaml |
+        kubectl -n "$KUBE_NAMESPACE" apply --server-side --field-manager=gwas-mcp-deploy -f -
     - >-
       helm upgrade --install gwas-mcp deployment/helm
       --namespace "$KUBE_NAMESPACE"
       -f "deployment/helm/values-$DEPLOY_ENVIRONMENT.yaml"
+      --set-string "image.repository=$IMAGE_REGISTRY/$IMAGE_REPOSITORY"
       --set-string "image.tag=${IMAGE_TAG#v}"
+      --set-string "image.pullSecret=$IMAGE_PULL_SECRET"
       --atomic --wait --timeout 10m
 
 deploy_dev:

@@ -101,11 +101,18 @@ pipeline stages succeed.
 | `deploy_prod_hh` | Protected stable release tag | `gwas/infra:hh-prod` | `gwas-prod` |
 | `deploy_prod_hx` | Protected stable release tag | `gwas/infra:hx-prod` | `gwas-prod` |
 
-Before deploying, authorise the GitLab project to use each agent. Each target
-namespace must exist and contain the `gitlab-registry` image pull secret for
-`dockerhub.ebi.ac.uk`. Configure the production deployment permissions for
-`production/hh` and `production/hx`.
+Before deploying, authorise the GitLab project to use each agent and grant it
+access to the shared target namespace. Configure the production deployment
+permissions for `production/hh` and `production/hx`.
 [GitLab agent CI access](https://docs.gitlab.com/user/clusters/agent/ci_cd_workflow/).
+
+Create an MCP project deploy token named `gitlab-deploy-token` with
+`read_registry` so GitLab supplies `CI_DEPLOY_USER` and `CI_DEPLOY_PASSWORD`.
+Each deploy checks access to the exact image, then creates or updates the
+`gwas-mcp-registry` Secret in its target namespace before running Helm.
+For manual Helm deployments, set `image.pullSecret` to the Secret in the
+target namespace.
+[GitLab deploy tokens](https://docs.gitlab.com/user/project/deploy_tokens/#gitlab-deploy-token).
 
 ## License
 
