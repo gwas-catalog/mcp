@@ -1,4 +1,4 @@
-replicaCount: 1
+replicaCount: 2
 
 image:
   repository: dockerhub.ebi.ac.uk/gwas/gwas-mcp
@@ -12,14 +12,9 @@ service:
   containerPort: 8000
   metricsPort: 9464
 
-ingress:
-  name: gwas-mcp
-  annotations: {}
-  path: "/gwas/mcp"
-  mcpPath: "/gwas/mcp"
-
 env:
-  apiBaseUrl: "http://gwas-rest-api.gwas.svc.cluster.local:8080/gwas/rest/api"
+  apiBaseUrl: "https://wwwint.ebi.ac.uk/gwas/rest/api"
+  mcpPath: "/gwas/mcp"
   httpProxy: "http://hh-wwwcache.ebi.ac.uk:3128"
 
 resources:

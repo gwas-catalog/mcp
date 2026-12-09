@@ -6,6 +6,7 @@ import argparse
 import logging
 import time
 from contextlib import asynccontextmanager
+from copy import deepcopy
 from typing import TYPE_CHECKING, Any, Literal
 
 from gwascatalog.mcp.telemetry import (
@@ -18,7 +19,10 @@ from gwascatalog.mcp.telemetry import (
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
+    from starlette.requests import Request
+
 import httpx
+from starlette.responses import Response
 
 from gwascatalog.mcp.client import GwasCatalogClient
 from gwascatalog.mcp.config import Settings
@@ -27,6 +31,7 @@ from gwascatalog.mcp.constants import (
     GWASCATALOG_MCP_INSTRUCTIONS,
     TRAIT_SEARCH_GUIDANCE,
 )
+from gwascatalog.mcp.health import HEALTH_PATH, HealthAccessLogFilter, check
 from gwascatalog.mcp.models import (
     URI,
     AccessionId,
@@ -128,6 +133,17 @@ mcp = MCPServer(
 
 def _get_client(ctx: Context) -> GwasCatalogClient:
     return ctx.request_context.lifespan_context["client"]
+
+
+@mcp.custom_route(HEALTH_PATH, methods=["GET"])
+async def healthz(_: Request) -> Response:
+    url = f"http://127.0.0.1:{settings.port}{settings.streamable_http_path}"
+    try:
+        await check(url)
+    except Exception:
+        logger.exception("MCP health check failed")
+        return Response(status_code=503)
+    return Response(status_code=200)
 
 
 def _is_browser_navigation(scope: dict[str, Any], path: str) -> bool:
@@ -384,7 +400,7 @@ async def gwascatalog_variant_consequences() -> dict:
 )
 async def gwascatalog_openapi_schema() -> str:
     record_resource_access("openapi_schema")
-    return await fetch_schema()
+    return await fetch_schema(settings.api_base_url)
 
 
 # ---- Traits tool ----
@@ -679,8 +695,20 @@ def main() -> None:
     transport: Literal["streamable-http", "stdio"] = (
         "streamable-http" if args.transport == "http" else "stdio"
     )
+    log_level = mcp.settings.log_level
+    log_date_format = "%Y-%m-%dT%H:%M:%S%z"
 
     if transport == "streamable-http":
+        # Replace the SDK's Rich handler so each record starts with a timestamp.
+        logging.basicConfig(
+            level=log_level,
+            format="%(asctime)s %(levelname)s %(name)s %(message)s",
+            datefmt=log_date_format,
+            force=True,
+        )
+        dependency_log_level = max(logging.WARNING, logging.getLogger().level)
+        for name in ("httpx", "httpx2", "mcp.server.streamable_http"):
+            logging.getLogger(name).setLevel(dependency_log_level)
         logger.info("Starting telemetry server")
         init_telemetry()
 
@@ -695,12 +723,21 @@ def main() -> None:
         return
 
     import uvicorn
+    from uvicorn.config import LOGGING_CONFIG
 
+    log_config = deepcopy(LOGGING_CONFIG)
+    for formatter in log_config["formatters"].values():
+        formatter["fmt"] = "%(asctime)s " + formatter["fmt"]
+        formatter["datefmt"] = log_date_format
+    logging.getLogger("uvicorn.access").addFilter(
+        HealthAccessLogFilter(settings.streamable_http_path)
+    )
     uvicorn.run(
         streamable_http_app(),
         host=settings.host,
         port=settings.port,
-        log_level=mcp.settings.log_level.lower(),
+        log_level=log_level.lower(),
+        log_config=log_config,
     )
 
 

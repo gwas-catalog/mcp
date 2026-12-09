@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, TypedDict
 
 import httpx
 
-from gwascatalog.mcp.constants import USER_AGENT
+from gwascatalog.mcp.constants import HTTP_PROXY, USER_AGENT
 
 _STUDY_SORT_FIELDS = {"accession_id": "accession_Id"}
 
@@ -37,6 +37,7 @@ class GwasCatalogClient:
     def __init__(self, base_url: str, timeout_seconds: float) -> None:
         self._client = httpx.AsyncClient(
             base_url=base_url,
+            proxy=HTTP_PROXY,
             timeout=httpx.Timeout(timeout_seconds),
             headers={"Accept": "application/json", "User-Agent": USER_AGENT},
         )

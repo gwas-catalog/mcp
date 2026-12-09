@@ -24,12 +24,20 @@ spec:
         prometheus.io/path: "/metrics"
     spec:
       imagePullSecrets:
-        - name: gitlab-registry
+        - name: {{ .Values.image.pullSecret | default "gitlab-registry" | quote }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10002
       terminationGracePeriodSeconds: 30
       containers:
         - name: {{ .Values.service.name }}
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ .Values.image.repository }}:{{ required "Set image.tag to a published image tag" .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
           args:
             - "--transport"
             - "http"
@@ -39,7 +47,7 @@ spec:
             - name: GWASCATALOG_API_BASE_URL
               value: {{ .Values.env.apiBaseUrl | quote }}
             - name: GWASCATALOG_STREAMABLE_HTTP_PATH
-              value: {{ .Values.ingress.mcpPath | quote }}
+              value: {{ .Values.env.mcpPath | quote }}
             - name: GWASCATALOG_METRICS_PORT
               value: "{{ .Values.service.metricsPort }}"
             - name: GWASCATALOG_HTTP_PROXY
@@ -50,8 +58,9 @@ spec:
             - name: metrics
               containerPort: {{ .Values.service.metricsPort }}
           readinessProbe:
-            exec:
-              command: ["/app/.venv/bin/python", "-m", "gwascatalog.mcp.health"]
+            httpGet:
+              path: /healthz
+              port: http
             periodSeconds: 30
             timeoutSeconds: 10
             failureThreshold: 1
@@ -60,8 +69,9 @@ spec:
             initialDelaySeconds: 60
             {{- end }}
           livenessProbe:
-            exec:
-              command: ["/app/.venv/bin/python", "-m", "gwascatalog.mcp.health"]
+            httpGet:
+              path: /healthz
+              port: http
             periodSeconds: 30
             timeoutSeconds: 10
             failureThreshold: 3
@@ -70,8 +80,9 @@ spec:
             {{- end }}
           {{- if semverCompare ">=1.20-0" .Capabilities.KubeVersion.Version }}
           startupProbe:
-            exec:
-              command: ["/app/.venv/bin/python", "-m", "gwascatalog.mcp.health"]
+            httpGet:
+              path: /healthz
+              port: http
             periodSeconds: 10
             timeoutSeconds: 10
             failureThreshold: 6

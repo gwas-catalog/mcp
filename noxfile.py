@@ -66,7 +66,12 @@ def helm(session: nox.Session) -> None:
     """Validate both Helm environments and startup-probe compatibility paths."""
     for environment, kube_version in (("dev", "1.19.0"), ("prod", "1.20.0")):
         values = f"deployment/helm/values-{environment}.yaml"
-        session.run("helm", "lint", "deployment/helm", "-f", values, external=True)
+        overrides = (
+            ("--set-string", "image.tag=dev-ci-check") if environment == "dev" else ()
+        )
+        session.run(
+            "helm", "lint", "deployment/helm", "-f", values, *overrides, external=True
+        )
         session.run(
             "helm",
             "template",
@@ -76,6 +81,7 @@ def helm(session: nox.Session) -> None:
             values,
             "--kube-version",
             kube_version,
+            *overrides,
             external=True,
             silent=True,
         )

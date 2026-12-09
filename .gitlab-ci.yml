@@ -74,39 +74,88 @@ publish_release:
     - if: '$CI_COMMIT_TAG =~ /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/ && $CI_COMMIT_REF_PROTECTED == "true"'
 
 .helm-deploy:
-  image: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/dtzar/helm-kubectl:3.19.1
+  image:
+    name: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/dtzar/helm-kubectl:3.19.1
+    entrypoint: [""]
   stage: deploy
-  before_script:
-    - set -eu
-    - mkdir -p /root/.kube
-    - printf '%s' "$PLIVE_KUBECONFIG" | base64 -d > /root/.kube/config
-    - chmod 600 /root/.kube/config
+  variables:
+    IMAGE_REGISTRY: dockerhub.ebi.ac.uk
+    IMAGE_REPOSITORY: gwas/gwas-mcp
+    IMAGE_PULL_SECRET: gwas-mcp-registry
   script:
     - test -n "${IMAGE_TAG:-}"
-    - helm upgrade --install gwas-mcp deployment/helm --namespace "$KUBE_NAMESPACE" --create-namespace -f "deployment/helm/values-$DEPLOY_ENVIRONMENT.yaml" --set-string "image.tag=${IMAGE_TAG#v}" --atomic --wait --timeout 10m
+    - test -s "$KUBECONFIG"
+    - |
+      : "${CI_DEPLOY_USER:?Create a project deploy token named gitlab-deploy-token}"
+      : "${CI_DEPLOY_PASSWORD:?Create a project deploy token named gitlab-deploy-token}"
+    - kubectl config use-context "$KUBE_CONTEXT"
+    - |
+      set +x
+      set -o pipefail
+      registry_token=$(curl --fail --silent --show-error --max-time 20 \
+        --user "$CI_DEPLOY_USER:$CI_DEPLOY_PASSWORD" --get \
+        --data-urlencode "service=container_registry" \
+        --data-urlencode "scope=repository:$IMAGE_REPOSITORY:pull" \
+        "$CI_SERVER_URL/jwt/auth" | jq -er '.token | select(type == "string" and length > 0)')
+      manifest_status=$(curl --fail --silent --show-error --max-time 20 \
+        --head --output /dev/null --write-out '%{http_code}' \
+        --header "Authorization: Bearer $registry_token" \
+        --header "Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json" \
+        "https://$IMAGE_REGISTRY/v2/$IMAGE_REPOSITORY/manifests/${IMAGE_TAG#v}")
+      test "$manifest_status" = 200
+      kubectl -n "$KUBE_NAMESPACE" create secret docker-registry "$IMAGE_PULL_SECRET" \
+        --docker-server="$IMAGE_REGISTRY" \
+        --docker-username="$CI_DEPLOY_USER" \
+        --docker-password="$CI_DEPLOY_PASSWORD" \
+        --dry-run=client -o yaml |
+        kubectl -n "$KUBE_NAMESPACE" apply --server-side --field-manager=gwas-mcp-deploy -f -
+    - >-
+      helm upgrade --install gwas-mcp deployment/helm
+      --namespace "$KUBE_NAMESPACE"
+      -f "deployment/helm/values-$DEPLOY_ENVIRONMENT.yaml"
+      --set-string "image.repository=$IMAGE_REGISTRY/$IMAGE_REPOSITORY"
+      --set-string "image.tag=${IMAGE_TAG#v}"
+      --set-string "image.pullSecret=$IMAGE_PULL_SECRET"
+      --atomic --wait --timeout 10m
 
 deploy_dev:
   extends: .helm-deploy
   variables:
     DEPLOY_ENVIRONMENT: dev
     IMAGE_TAG: dev-$CI_COMMIT_SHA
+    KUBE_CONTEXT: gwas/infra:gwas-dev
     KUBE_NAMESPACE: gwas-dev
   resource_group: gwas-mcp-dev
   environment:
     name: development
   rules:
     - if: '$CI_COMMIT_BRANCH == "dev" && $CI_PIPELINE_SOURCE == "push"'
-      when: manual
+      when: on_success
 
-deploy_production:
+.helm-deploy-production:
   extends: .helm-deploy
   variables:
     DEPLOY_ENVIRONMENT: prod
     IMAGE_TAG: $CI_COMMIT_TAG
-    KUBE_NAMESPACE: gwas
-  resource_group: gwas-mcp-production
-  environment:
-    name: production
+    KUBE_NAMESPACE: gwas-prod
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/ && $CI_COMMIT_REF_PROTECTED == "true"'
-      when: manual
+      when: on_success
+
+deploy_prod_hh:
+  extends: .helm-deploy-production
+  variables:
+    KUBE_CONTEXT: gwas/infra:hh-prod
+  resource_group: gwas-mcp-prod-hh
+  environment:
+    name: production/hh
+    deployment_tier: production
+
+deploy_prod_hx:
+  extends: .helm-deploy-production
+  variables:
+    KUBE_CONTEXT: gwas/infra:hx-prod
+  resource_group: gwas-mcp-prod-hx
+  environment:
+    name: production/hx
+    deployment_tier: production
