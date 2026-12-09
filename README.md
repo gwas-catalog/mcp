@@ -78,9 +78,6 @@ The best way to test and develop the server locally is to run [MCP Inspector](ht
 The Helm chart serves MCP at `/gwas/mcp` and exposes the `gwas-mcp` NodePort
 Service for vTM routing.
 
-The dev MCP endpoint at `https://wwwtest.ebi.ac.uk/gwas/mcp` is reachable from
-the EBI network. Requests from the public internet return `404`.
-
 The dev Helm deployment uses the GWAS Catalog REST API on `wwwdev.ebi.ac.uk`.
 Helm sets the REST API base URL for each environment with `env.apiBaseUrl`.
 Local installs use the public REST API by default and can override it with
